@@ -1,0 +1,6 @@
+# .gitattributes
+
+* text=auto
+*.cpp text eol=lf
+*.h text eol=lf
+*.c text eol=lf
