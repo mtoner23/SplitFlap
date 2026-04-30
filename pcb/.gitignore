@@ -1,0 +1,13 @@
+production/
+Gerber/
+.history/
+_autosave*
+*-backups/
+*.zip
+*.csv
+~*
+.kicad_sch*
+*.json
+fp-info-cache
+Libraries/
+*.pdf
