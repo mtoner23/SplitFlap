@@ -6,15 +6,14 @@
 #include <cmath>
 #include <algorithm>
 
-// ESP-IDF port of AccelStepper (FULL4WIRE mode only) made by clause
-// Public API is identical to the original library.
-// Arduino replacements:
-//   micros()           -> esp_timer_get_time()   (returns microseconds as int64_t)
-//   digitalWrite()     -> gpio_set_level()
-//   pinMode(OUTPUT)    -> gpio_set_direction()
+// ESP-IDF port of AccelStepper (FULL4WIRE mode only) made by claude
+
+// Updated to provide a 4wire pin output which is passsed to an SpiMaster to actually output
+
 class AccelStepper
 {
 public:
+    uint8_t pins : 4;
     long _currentPos;
     long _targetPos;
     float _speed;
@@ -75,11 +74,11 @@ public:
 
     void move(long relative) { moveTo(_currentPos + relative); }
 
-    bool run()
+    uint8_t update()
     {
         if (runSpeed())
             computeNewSpeed();
-        return _speed != 0.0f || distanceToGo() != 0;
+        return pins;
     }
 
     long currentPosition() const { return _currentPos; }
@@ -116,24 +115,18 @@ private:
         switch (step & 0x3)
         {
         case 0:
-            setOutputPins(0b0101);
+            pins = 0b0101;
             break;
         case 1:
-            setOutputPins(0b0110);
+            pins = 0b0110;
             break;
         case 2:
-            setOutputPins(0b1010);
+            pins = 0b1010;
             break;
         case 3:
-            setOutputPins(0b1001);
+            pins = 0b1001;
             break;
         }
-    }
-
-    void setOutputPins(uint8_t mask)
-    {
-        for (int i = 0; i < 4; i++)
-            gpio_set_level((gpio_num_t)_pin[i], (mask >> i) & 1);
     }
 
     // Bazzi/Austin constant-acceleration algorithm — identical to AccelStepper source.
