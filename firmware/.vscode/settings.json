@@ -1,13 +1,12 @@
 {
-    "files.associations": {
-        "array": "cpp",
-        "string_view": "cpp",
-        "initializer_list": "cpp",
-        "utility": "cpp",
-        "deque": "cpp",
-        "string": "cpp",
-        "unordered_map": "cpp",
-        "unordered_set": "cpp",
-        "vector": "cpp"
-    }
+  "files.exclude": {
+    "**/.pio/libdeps": false,
+    "**/.git": false,
+    "**/.pio/build": false
+  },
+  "search.exclude": {
+    "**/.pio/libdeps": false,
+    "**/.pio/build": false
+  },
+  "explorer.excludeGitIgnore": false
 }
