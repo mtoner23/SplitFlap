@@ -26,13 +26,12 @@
 
 static const char *TAG = "SplitFlap";
 
-AccelStepper myStepper(AccelStepper::FULL4WIRE, MOTOR1, MOTOR3, MOTOR2, MOTOR4);
+AccelStepper myStepper(MOTOR1, MOTOR3, MOTOR2, MOTOR4);
 
 enum class State : uint8_t
 {
     Idle,
     Running,
-    Error,
     Calibrating,
 };
 
@@ -40,14 +39,14 @@ enum class State : uint8_t
 unsigned long currTime = 0;
 unsigned long prevTime = 0;
 bool ledState = true;
-State currState = State::Error;
+State currState = State::Calibrating;
 bool foundHome = false;
 
 char currDisplay = ' ';
 char currIndex = 0;
 bool foundTrigger = false;
 
-const std::string DISPLAY_STRING = "QP";
+const std::string DISPLAY_STRING = "REBEKAH";
 
 bool isSensorTrue()
 {
@@ -139,15 +138,6 @@ static void motor_callback(void *arg)
     currTime = (unsigned long)(esp_timer_get_time() / 1000);
     switch (currState)
     {
-    case State::Error:
-    {
-        if (currTime - prevTime > 1000) // wait
-        {
-            // ESP_LOGI(TAG, "Begin Calibrating");
-            goToCalibrating();
-        }
-        break;
-    }
     case State::Calibrating:
     {
         if (calibrate())
@@ -203,13 +193,13 @@ static void motor_callback(void *arg)
         }
         else
         {
-            const int SENSOR_MARGIN = 8;
-            const int SENSOR_WIDTH = 40;
+            const int SENSOR_MARGIN = 8; // error bars around when sensor is expected to fire
+            const int SENSOR_WIDTH = 40; // Width of where sensor is firing
             int myPos = int(myStepper.currentPosition());
 
             // Phase in [0, STEPS_PER_CYCLE): steps elapsed since the last expected
             // home trigger. The trigger fires when position = HOME_OFFSET - n*STEPS_PER_CYCLE,
-            // so phase == 0 means exactly at the trigger point.
+            // so phase == 0 means exactly at expected trigger point.
             int phase = (HOME_OFFSET - myPos) % STEPS_PER_CYCLE;
             if (phase < 0)
                 phase += STEPS_PER_CYCLE;
@@ -228,7 +218,7 @@ static void motor_callback(void *arg)
                 }
                 else if (inSensorWindow)
                 {
-                    // Continue
+                    // Do nothing
                 }
                 else
                 {
@@ -242,14 +232,14 @@ static void motor_callback(void *arg)
             {
                 if (nearTrigger)
                 {
-                    // Inside the expected window but sensor not yet seen
+                    // Near the trigger but have not found it yet
                     // ESP_LOGI(TAG, "Looking for home, not found: pos %d, phase %d", myPos, phase);
                     foundTrigger = false;
                 }
                 else if (beyondWindow && !foundTrigger)
                 {
-                    // Just exited the trigger window without the sensor firing — missed trigger.
-                    // ESP_LOGI(TAG, "Missed home trigger: pos %d, phase %d", myPos, phase);
+                    // Just exited the trigger window without the sensor firing
+                    ESP_LOGI(TAG, "Missed home trigger!: pos %d, phase %d", myPos, phase);
                     currIndex = DISPLAY_STRING.length();
                     goToCalibrating();
                 }
@@ -259,8 +249,7 @@ static void motor_callback(void *arg)
     }
     default:
     {
-        currState = State::Error;
-        ESP_LOGI(TAG, "Going to ERROR!!");
+        goToCalibrating();
         break;
     }
     }
@@ -289,20 +278,24 @@ extern "C" void app_main()
     };
     esp_timer_handle_t motor_timer;
     esp_timer_create(&timer_args, &motor_timer);
-    // esp_timer_start_periodic(motor_timer, 200);
+    esp_timer_start_periodic(motor_timer, 200);
 
-    SpiTester dut = SpiTester{
-        SPI2_HOST,
+    SpiMaster dut = SpiMaster{
+        SPI3_HOST,
         GPIO_NUM_23,
         GPIO_NUM_19,
         GPIO_NUM_18,
-        GPIO_NUM_5,
+        GPIO_NUM_17,
         1000,
         true,
     };
 
     ESP_ERROR_CHECK(dut.init());
-    ESP_ERROR_CHECK(dut.seqWalkingOnes());
+    // ESP_ERROR_CHECK(dut.seqWalkingOnes());
+    // ESP_ERROR_CHECK(dut.runAll());
+    // ESP_ERROR_CHECK(dut.seqRead());
+    // ESP_ERROR_CHECK(dut.seqReadWrite());
+    // ESP_ERROR_CHECK(dut.seqBuffRead());
 
     return;
 }

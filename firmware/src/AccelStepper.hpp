@@ -6,7 +6,7 @@
 #include <cmath>
 #include <algorithm>
 
-// ESP-IDF port of AccelStepper (FULL4WIRE mode only).
+// ESP-IDF port of AccelStepper (FULL4WIRE mode only) made by clause
 // Public API is identical to the original library.
 // Arduino replacements:
 //   micros()           -> esp_timer_get_time()   (returns microseconds as int64_t)
@@ -15,27 +15,30 @@
 class AccelStepper
 {
 public:
-    static constexpr uint8_t FULL4WIRE = 4;
+    long _currentPos;
+    long _targetPos;
+    float _speed;
+    float _maxSpeed;
+    float _acceleration;
+    unsigned long _stepInterval;
+    unsigned long _lastStepTime;
+    long _n;
+    float _c0;
+    float _cn;
+    float _cmin;
+    int _direction;
 
-    AccelStepper(uint8_t interface, uint8_t pin1, uint8_t pin2, uint8_t pin3, uint8_t pin4)
+    AccelStepper()
         : _currentPos(0), _targetPos(0), _speed(0.0f), _maxSpeed(0.0f),
           _acceleration(0.0f), _stepInterval(0), _lastStepTime(0),
           _n(0), _c0(0.0f), _cn(0.0f), _cmin(1.0f), _direction(1)
     {
-        _pin[0] = pin1;
-        _pin[1] = pin2;
-        _pin[2] = pin3;
-        _pin[3] = pin4;
-        for (int i = 0; i < 4; i++)
-        {
-            gpio_set_direction((gpio_num_t)_pin[i], GPIO_MODE_OUTPUT);
-            gpio_set_level((gpio_num_t)_pin[i], 0);
-        }
     }
 
     void setMaxSpeed(float speed)
     {
-        if (speed < 0.0f) speed = -speed;
+        if (speed < 0.0f)
+            speed = -speed;
         if (_maxSpeed != speed)
         {
             _maxSpeed = speed;
@@ -50,7 +53,8 @@ public:
 
     void setAcceleration(float acceleration)
     {
-        if (acceleration == 0.0f) return;
+        if (acceleration == 0.0f)
+            return;
         if (_acceleration != acceleration)
         {
             _n = (long)(_n * (_acceleration / acceleration));
@@ -73,7 +77,8 @@ public:
 
     bool run()
     {
-        if (runSpeed()) computeNewSpeed();
+        if (runSpeed())
+            computeNewSpeed();
         return _speed != 0.0f || distanceToGo() != 0;
     }
 
@@ -92,7 +97,8 @@ public:
 private:
     bool runSpeed()
     {
-        if (!_stepInterval) return false;
+        if (!_stepInterval)
+            return false;
         unsigned long now = (unsigned long)esp_timer_get_time();
         if (now - _lastStepTime >= _stepInterval)
         {
@@ -109,10 +115,18 @@ private:
     {
         switch (step & 0x3)
         {
-        case 0: setOutputPins(0b0101); break;
-        case 1: setOutputPins(0b0110); break;
-        case 2: setOutputPins(0b1010); break;
-        case 3: setOutputPins(0b1001); break;
+        case 0:
+            setOutputPins(0b0101);
+            break;
+        case 1:
+            setOutputPins(0b0110);
+            break;
+        case 2:
+            setOutputPins(0b1010);
+            break;
+        case 3:
+            setOutputPins(0b1001);
+            break;
         }
     }
 
@@ -176,21 +190,8 @@ private:
         _n++;
         _stepInterval = (unsigned long)fabsf(_cn);
         _speed = 1000000.0f / _cn;
-        if (_direction == -1) _speed = -_speed;
+        if (_direction == -1)
+            _speed = -_speed;
         return _speed;
     }
-
-    uint8_t _pin[4];
-    long _currentPos;
-    long _targetPos;
-    float _speed;
-    float _maxSpeed;
-    float _acceleration;
-    unsigned long _stepInterval;
-    unsigned long _lastStepTime;
-    long _n;
-    float _c0;
-    float _cn;
-    float _cmin;
-    int _direction;
 };

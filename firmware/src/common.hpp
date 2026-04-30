@@ -26,7 +26,7 @@ constexpr int HOME_OFFSET = 44;
 
 constexpr uint32_t CALIBRATING_SPEED = 400;
 constexpr uint32_t RUNNING_SPEED = 600;
-constexpr uint32_t ACCELERATION = 300;
+constexpr uint32_t ACCELERATION = 500;
 
 constexpr std::array<char, NUM_FLAPS> FLAPS_ARRAY = {
     ' ',
