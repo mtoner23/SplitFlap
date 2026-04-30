@@ -20,8 +20,6 @@ AccelStepper myStepper{};
 MotorHandler motorHandler{myStepper, HOME_OFFSET};
 WebServer webServer{(gpio_num_t)LED_BUILTIN};
 
-static const char *TAG = "SplitFlap";
-
 static void motor_callback(void *arg)
 {
     static_cast<MotorHandler *>(arg)->update();
@@ -48,7 +46,7 @@ extern "C" void app_main()
     };
     esp_timer_handle_t motor_timer;
     esp_timer_create(&timer_args, &motor_timer);
-    esp_timer_start_periodic(motor_timer, 200);
+    // esp_timer_start_periodic(motor_timer, 200);
 
     SpiMaster busDriver = SpiMaster{
         SPI3_HOST,

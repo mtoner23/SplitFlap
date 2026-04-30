@@ -21,15 +21,15 @@ static const char *WS_TAG = "WebServer";
 class WebServer
 {
 public:
-    explicit WebServer(gpio_num_t pin) : _pin(pin), _server(nullptr), _pinState(false)
+    explicit WebServer(gpio_num_t aPin) : thePin(aPin), theServer(nullptr), thePinState(false)
     {
-        _eventGroup = xEventGroupCreate();
+        theEventGroup = xEventGroupCreate();
     }
 
     void start()
     {
-        esp_err_t ret = nvs_flash_init();
-        if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND)
+        esp_err_t myRet = nvs_flash_init();
+        if (myRet == ESP_ERR_NVS_NO_FREE_PAGES || myRet == ESP_ERR_NVS_NEW_VERSION_FOUND)
         {
             nvs_flash_erase();
             nvs_flash_init();
@@ -39,25 +39,25 @@ public:
         esp_event_loop_create_default();
         esp_netif_create_default_wifi_sta();
 
-        wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-        esp_wifi_init(&cfg);
+        wifi_init_config_t myCfg = WIFI_INIT_CONFIG_DEFAULT();
+        esp_wifi_init(&myCfg);
 
         esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID,
                                             &WebServer::wifiEventHandler, this, nullptr);
         esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
                                             &WebServer::wifiEventHandler, this, nullptr);
 
-        wifi_config_t wifi_config = {};
-        strncpy((char *)wifi_config.sta.ssid, WIFI_SSID, sizeof(wifi_config.sta.ssid) - 1);
-        strncpy((char *)wifi_config.sta.password, WIFI_PASSWORD, sizeof(wifi_config.sta.password) - 1);
+        wifi_config_t myWifiConfig = {};
+        strncpy((char *)myWifiConfig.sta.ssid, WIFI_SSID, sizeof(myWifiConfig.sta.ssid) - 1);
+        strncpy((char *)myWifiConfig.sta.password, WIFI_PASSWORD, sizeof(myWifiConfig.sta.password) - 1);
 
         esp_wifi_set_mode(WIFI_MODE_STA);
-        esp_wifi_set_config(WIFI_IF_STA, &wifi_config);
+        esp_wifi_set_config(WIFI_IF_STA, &myWifiConfig);
         esp_wifi_start();
 
-        EventBits_t bits = xEventGroupWaitBits(_eventGroup, WIFI_CONNECTED_BIT,
-                                               pdFALSE, pdTRUE, pdMS_TO_TICKS(10000));
-        if (bits & WIFI_CONNECTED_BIT)
+        EventBits_t myBits = xEventGroupWaitBits(theEventGroup, WIFI_CONNECTED_BIT,
+                                                 pdFALSE, pdTRUE, pdMS_TO_TICKS(10000));
+        if (myBits & WIFI_CONNECTED_BIT)
         {
             startHttpServer();
         }
@@ -68,39 +68,39 @@ public:
     }
 
 private:
-    gpio_num_t _pin;
-    httpd_handle_t _server;
-    bool _pinState;
-    EventGroupHandle_t _eventGroup;
+    gpio_num_t thePin;
+    httpd_handle_t theServer;
+    bool thePinState;
+    EventGroupHandle_t theEventGroup;
 
-    static void wifiEventHandler(void *arg, esp_event_base_t event_base,
-                                 int32_t event_id, void *event_data)
+    static void wifiEventHandler(void *aArg, esp_event_base_t aEventBase,
+                                 int32_t aEventId, void *aEventData)
     {
-        WebServer *self = static_cast<WebServer *>(arg);
-        if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START)
+        WebServer *mySelf = static_cast<WebServer *>(aArg);
+        if (aEventBase == WIFI_EVENT && aEventId == WIFI_EVENT_STA_START)
         {
             esp_wifi_connect();
         }
-        else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP)
+        else if (aEventBase == IP_EVENT && aEventId == IP_EVENT_STA_GOT_IP)
         {
-            ip_event_got_ip_t *event = static_cast<ip_event_got_ip_t *>(event_data);
-            ESP_LOGI(WS_TAG, "Connected, IP: " IPSTR, IP2STR(&event->ip_info.ip));
-            xEventGroupSetBits(self->_eventGroup, WIFI_CONNECTED_BIT);
+            ip_event_got_ip_t *myEvent = static_cast<ip_event_got_ip_t *>(aEventData);
+            ESP_LOGI(WS_TAG, "Connected, IP: " IPSTR, IP2STR(&myEvent->ip_info.ip));
+            xEventGroupSetBits(mySelf->theEventGroup, WIFI_CONNECTED_BIT);
         }
-        else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED)
+        else if (aEventBase == WIFI_EVENT && aEventId == WIFI_EVENT_STA_DISCONNECTED)
         {
             ESP_LOGW(WS_TAG, "Disconnected, reconnecting...");
             esp_wifi_connect();
         }
     }
 
-    static esp_err_t rootHandler(httpd_req_t *req)
+    static esp_err_t rootHandler(httpd_req_t *aReq)
     {
-        WebServer *self = static_cast<WebServer *>(req->user_ctx);
-        const char *state = self->_pinState ? "ON" : "OFF";
-        const char *btnColor = self->_pinState ? "#c0392b" : "#27ae60";
-        char html[600];
-        snprintf(html, sizeof(html),
+        WebServer *mySelf = static_cast<WebServer *>(aReq->user_ctx);
+        const char *myState = mySelf->thePinState ? "ON" : "OFF";
+        const char *myBtnColor = mySelf->thePinState ? "#c0392b" : "#27ae60";
+        char myHtml[600];
+        snprintf(myHtml, sizeof(myHtml),
                  "<html><head><style>"
                  "body{font-family:sans-serif;text-align:center;padding:40px}"
                  "button{padding:16px 32px;font-size:18px;background:%s;color:white;"
@@ -111,47 +111,47 @@ private:
                  "<form method='POST' action='/toggle'>"
                  "<button type='submit'>Toggle</button>"
                  "</form></body></html>",
-                 btnColor, self->_pin, state);
-        httpd_resp_send(req, html, HTTPD_RESP_USE_STRLEN);
+                 myBtnColor, mySelf->thePin, myState);
+        httpd_resp_send(aReq, myHtml, HTTPD_RESP_USE_STRLEN);
         return ESP_OK;
     }
 
-    static esp_err_t toggleHandler(httpd_req_t *req)
+    static esp_err_t toggleHandler(httpd_req_t *aReq)
     {
-        WebServer *self = static_cast<WebServer *>(req->user_ctx);
-        self->_pinState = !self->_pinState;
-        gpio_set_level(self->_pin, self->_pinState ? 1 : 0);
-        ESP_LOGI(WS_TAG, "GPIO %d -> %s", self->_pin, self->_pinState ? "ON" : "OFF");
-        httpd_resp_set_status(req, "303 See Other");
-        httpd_resp_set_hdr(req, "Location", "/");
-        httpd_resp_send(req, nullptr, 0);
+        WebServer *mySelf = static_cast<WebServer *>(aReq->user_ctx);
+        mySelf->thePinState = !mySelf->thePinState;
+        gpio_set_level(mySelf->thePin, mySelf->thePinState ? 1 : 0);
+        ESP_LOGI(WS_TAG, "GPIO %d -> %s", mySelf->thePin, mySelf->thePinState ? "ON" : "OFF");
+        httpd_resp_set_status(aReq, "303 See Other");
+        httpd_resp_set_hdr(aReq, "Location", "/");
+        httpd_resp_send(aReq, nullptr, 0);
         return ESP_OK;
     }
 
     void startHttpServer()
     {
-        httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+        httpd_config_t myConfig = HTTPD_DEFAULT_CONFIG();
 
-        if (httpd_start(&_server, &config) != ESP_OK)
+        if (httpd_start(&theServer, &myConfig) != ESP_OK)
         {
             ESP_LOGE(WS_TAG, "Failed to start HTTP server");
             return;
         }
 
-        httpd_uri_t root = {};
-        root.uri = "/";
-        root.method = HTTP_GET;
-        root.handler = rootHandler;
-        root.user_ctx = this;
-        httpd_register_uri_handler(_server, &root);
+        httpd_uri_t myRoot = {};
+        myRoot.uri = "/";
+        myRoot.method = HTTP_GET;
+        myRoot.handler = rootHandler;
+        myRoot.user_ctx = this;
+        httpd_register_uri_handler(theServer, &myRoot);
 
-        httpd_uri_t toggle = {};
-        toggle.uri = "/toggle";
-        toggle.method = HTTP_POST;
-        toggle.handler = toggleHandler;
-        toggle.user_ctx = this;
-        httpd_register_uri_handler(_server, &toggle);
+        httpd_uri_t myToggle = {};
+        myToggle.uri = "/toggle";
+        myToggle.method = HTTP_POST;
+        myToggle.handler = toggleHandler;
+        myToggle.user_ctx = this;
+        httpd_register_uri_handler(theServer, &myToggle);
 
-        ESP_LOGI(WS_TAG, "HTTP server started on port %d", config.server_port);
+        ESP_LOGI(WS_TAG, "HTTP server started on port %d", myConfig.server_port);
     }
 };
