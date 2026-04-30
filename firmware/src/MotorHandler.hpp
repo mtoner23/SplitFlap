@@ -9,7 +9,10 @@
 #include <string>
 #include <algorithm>
 
-#define LED_BUILTIN 2
+const gpio_num_t LED_BUILTIN = GPIO_NUM_2;
+
+const int SENSOR_MARGIN = 8;
+const int SENSOR_WIDTH = 40;
 
 class MotorHandler
 {
@@ -76,8 +79,7 @@ public:
             }
             else
             {
-                const int SENSOR_MARGIN = 8;
-                const int SENSOR_WIDTH = 40;
+
                 int myPos = int(myStepper.currentPosition());
 
                 int phase = (homeOffset - myPos) % STEPS_PER_CYCLE;

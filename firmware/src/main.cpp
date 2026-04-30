@@ -1,11 +1,5 @@
 
-// #ifdef TEST
-
 #include "common.hpp"
-
-// #include "Arduino.h"
-#include "AccelStepper.hpp"
-#include "MotorHandler.hpp"
 
 #include "esp_log.h"
 #include "esp_err.h"
@@ -17,14 +11,16 @@
 #include "freertos/task.h"
 #include "esp_task_wdt.h"
 
-#include "SpiTester.hpp"
+#include "SpiMaster.hpp"
 #include "WebServer.hpp"
-
-static const char *TAG = "SplitFlap";
+#include "AccelStepper.hpp"
+#include "MotorHandler.hpp"
 
 AccelStepper myStepper{};
-MotorHandler motorHandler{myStepper};
+MotorHandler motorHandler{myStepper, HOME_OFFSET};
 WebServer webServer{(gpio_num_t)LED_BUILTIN};
+
+static const char *TAG = "SplitFlap";
 
 static void motor_callback(void *arg)
 {
@@ -41,6 +37,8 @@ extern "C" void app_main()
 
     vTaskDelay(pdMS_TO_TICKS(1000));
 
+    webServer.start();
+
     esp_timer_create_args_t timer_args = {
         .callback = &motor_callback,
         .arg = &motorHandler,
@@ -52,7 +50,7 @@ extern "C" void app_main()
     esp_timer_create(&timer_args, &motor_timer);
     esp_timer_start_periodic(motor_timer, 200);
 
-    SpiMaster dut = SpiMaster{
+    SpiMaster busDriver = SpiMaster{
         SPI3_HOST,
         GPIO_NUM_23,
         GPIO_NUM_19,
@@ -62,7 +60,7 @@ extern "C" void app_main()
         true,
     };
 
-    ESP_ERROR_CHECK(dut.init());
+    ESP_ERROR_CHECK(busDriver.init());
     // ESP_ERROR_CHECK(dut.seqWalkingOnes());
     // ESP_ERROR_CHECK(dut.runAll());
     // ESP_ERROR_CHECK(dut.seqRead());
@@ -71,5 +69,3 @@ extern "C" void app_main()
 
     return;
 }
-
-// #endif
