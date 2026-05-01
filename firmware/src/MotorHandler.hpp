@@ -9,10 +9,8 @@
 #include <string>
 #include <algorithm>
 
-const gpio_num_t LED_BUILTIN = GPIO_NUM_2;
-
-const int SENSOR_MARGIN = 8;
-const int SENSOR_WIDTH = 40;
+const int SENSOR_MARGIN = 12;
+const int SENSOR_WIDTH = 60;
 
 struct motorHandlerResponse
 {
@@ -48,7 +46,6 @@ private:
     AccelStepper theStepper;
 
     State currState = State::Calibrating;
-    bool ledState = true;
     bool foundHome = false;
     bool foundTrigger = false;
 
@@ -60,6 +57,8 @@ public:
                                                  theStepper(AccelStepper{})
 
     {
+        // TODO, possibly add sensor width here if its variable per module
+        ESP_LOGI(TAG, "Idx: %d, Home Offset: %d", idx, aHomeOffset);
         theStepper.setMaxSpeed(CALIBRATING_SPEED);
         theStepper.setAcceleration(ACCELERATION);
     }
@@ -98,7 +97,6 @@ public:
         {
             if (getNextDisplay() != currDisplay)
             {
-                auto nextDisp = getNextDisplay();
                 long currLoc = theStepper.currentPosition();
                 if (currLoc < -STEPS_PER_CYCLE)
                 {
@@ -106,13 +104,13 @@ public:
                     ESP_LOGI(TAG, "Moving to next position, curr position: %ld", currLoc);
                     theStepper.setCurrentPosition(currLoc);
                 }
-                auto nextLoc = getNextLocation(theStepper.currentPosition(), nextDisp);
+                auto nextLoc = getNextLocation(theStepper.currentPosition(), getNextDisplay());
                 if (nextLoc > currLoc)
                 {
                     nextLoc -= STEPS_PER_CYCLE;
                 }
                 ESP_LOGI(TAG, "CurrPos: %ld, NextPos: %ld, NextChar: %c",
-                         theStepper.currentPosition(), nextLoc, nextDisp);
+                         theStepper.currentPosition(), nextLoc, getNextDisplay());
                 ESP_LOGI(TAG, "Moving relative: %ld", nextLoc - currLoc);
                 theStepper.move(nextLoc - currLoc);
                 currState = State::Running;
@@ -178,7 +176,26 @@ public:
         }
         }
 
-        return theStepper.update();
+        if (currState == State::Idle)
+        {
+            return 0b0000; // Disengage motor (possible source or miscalibration)
+        }
+        else
+        {
+
+            return theStepper.update();
+        }
+    }
+
+    void init()
+    {
+        goToCalibrating();
+    }
+
+private:
+    bool isSensorTrue()
+    {
+        return !gpio_get_level((gpio_num_t)SENSOR_PIN);
     }
 
     void goToCalibrating()
@@ -190,19 +207,13 @@ public:
         theStepper.moveTo(-1 * STEPS_PER_CYCLE * 10);
     }
 
-private:
-    bool isSensorTrue()
-    {
-        return !gpio_get_level((gpio_num_t)SENSOR_PIN);
-    }
-
     bool calibrate()
     {
+        // ESP_LOGI(TAG, "cali: distance: %ld", theStepper.distanceToGo());
         if (theStepper.distanceToGo() == 0)
         {
             if (theStepper.currentPosition() == 0)
             {
-                ledState = false;
                 return true;
             }
             else
@@ -215,14 +226,12 @@ private:
         if (isSensorTrue() && !foundHome)
         {
             ESP_LOGI(TAG, "HOME FOUND");
-            ledState = true;
             foundHome = true;
             foundTrigger = true;
             theStepper.setCurrentPosition(theHomeOffset);
             theStepper.moveTo(0);
         }
 
-        gpio_set_level((gpio_num_t)LED_BUILTIN, ledState ? 1 : 0);
         return false;
     }
 

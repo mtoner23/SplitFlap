@@ -16,15 +16,18 @@
 #include "AccelStepper.hpp"
 #include "MotorHandler.hpp"
 
-MotorHandler theMotorHandler{0, HOME_OFFSET};
-WebServer webServer{(gpio_num_t)LED_BUILTIN};
+static constexpr bool ENABLE_WEB_SERVER = true;
 
-std::array<gpio_num_t, 4> MOTOR_PINS = {MOTOR1, MOTOR3, MOTOR2, MOTOR4};
+static MotorHandler theMotorHandler{0, HOME_OFFSET};
+static WebServer webServer{LED_BUILTIN};
 
-const std::string displayString = "MIKE";
+static constexpr std::array<gpio_num_t, 4> MOTOR_PINS = {MOTOR1, MOTOR3, MOTOR2, MOTOR4};
+
+static const std::string displayString = "MIKE";
 
 void driveDisplay(void *)
 {
+    // ESP_LOGI("Main", "Test");
     static int currIndex = 0;
     static unsigned long idleSince = 0;
 
@@ -47,7 +50,6 @@ void driveDisplay(void *)
         {
             theMotorHandler.setNextDisplay(displayString[currIndex]);
             currIndex++;
-            idleSince = 0;
         }
         break;
     }
@@ -63,8 +65,16 @@ void driveDisplay(void *)
 
 extern "C" void app_main()
 {
+
+    ESP_LOGI("main", "Reset reason: %d", (int)esp_reset_reason());
     gpio_set_direction((gpio_num_t)LED_BUILTIN, GPIO_MODE_OUTPUT);
     gpio_set_direction((gpio_num_t)SENSOR_PIN, GPIO_MODE_INPUT);
+
+    gpio_reset_pin(MOTOR1);
+    gpio_reset_pin(MOTOR2);
+    gpio_reset_pin(MOTOR3);
+    gpio_reset_pin(MOTOR4);
+
     gpio_set_direction(MOTOR1, GPIO_MODE_OUTPUT);
     gpio_set_direction(MOTOR2, GPIO_MODE_OUTPUT);
     gpio_set_direction(MOTOR3, GPIO_MODE_OUTPUT);
@@ -72,7 +82,13 @@ extern "C" void app_main()
 
     vTaskDelay(pdMS_TO_TICKS(1000));
 
-    // webServer.start();
+    theMotorHandler.init();
+
+    if (ENABLE_WEB_SERVER)
+    {
+
+        webServer.start();
+    }
 
     esp_timer_create_args_t timer_args = {
         .callback = &driveDisplay,
@@ -91,11 +107,8 @@ extern "C" void app_main()
     // };
 
     // ESP_ERROR_CHECK(busDriver.init());
-    // ESP_ERROR_CHECK(dut.seqWalkingOnes());
-    // ESP_ERROR_CHECK(dut.runAll());
-    // ESP_ERROR_CHECK(dut.seqRead());
-    // ESP_ERROR_CHECK(dut.seqReadWrite());
-    // ESP_ERROR_CHECK(dut.seqBuffRead());
+
+    // vTaskDelay(portMAX_DELAY); // block forever to keep app main alive
 
     return;
 }

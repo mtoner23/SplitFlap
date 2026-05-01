@@ -10,6 +10,7 @@
 #include <esp_log.h>
 #include <driver/gpio.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <freertos/event_groups.h>
 #include <cstring>
 #include <cstdio>
@@ -21,13 +22,25 @@ static const char *WS_TAG = "WebServer";
 class WebServer
 {
 public:
-    explicit WebServer(gpio_num_t aPin) : thePin(aPin), theServer(nullptr), thePinState(false)
-    {
-        theEventGroup = xEventGroupCreate();
-    }
+    explicit WebServer(gpio_num_t aPin) : thePin(aPin), theServer(nullptr), thePinState(false),
+                                          theEventGroup(nullptr) {}
 
     void start()
     {
+        run();
+        // xTaskCreatePinnedToCore(&WebServer::taskEntry, "webserver", 8192, this, 5, nullptr, 1); REVISIT FI CORE 1 pinning is required
+    }
+
+private:
+    // static void taskEntry(void *aArg)
+    // {
+    //     static_cast<WebServer *>(aArg)->run();
+    //     vTaskDelete(nullptr);
+    // }
+
+    void run()
+    {
+        theEventGroup = xEventGroupCreate();
         esp_err_t myRet = nvs_flash_init();
         if (myRet == ESP_ERR_NVS_NO_FREE_PAGES || myRet == ESP_ERR_NVS_NEW_VERSION_FOUND)
         {
@@ -67,7 +80,6 @@ public:
         }
     }
 
-private:
     gpio_num_t thePin;
     httpd_handle_t theServer;
     bool thePinState;
