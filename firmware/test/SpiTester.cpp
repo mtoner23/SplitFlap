@@ -7,6 +7,20 @@ class SpiTester
 {
     static constexpr const char *TAG = "SpiTester";
 
+    SpiTester() default
+    {
+    }
+
+    // ── Log a phase label and optionally pause ────────────────────────────────
+    void step(std::string_view label)
+    {
+        ESP_LOGI(TAG, "%.*s", static_cast<int>(label.size()), label.data());
+        if (step_ms)
+        {
+            vTaskDelay(pdMS_TO_TICKS(step_ms));
+        }
+    }
+
     // Tests
 
     // ── Run all sequences ─────────────────────────────────────────────────────

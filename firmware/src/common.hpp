@@ -3,15 +3,17 @@
 #include <cstdint>
 #include <array>
 
+#include "driver/gpio.h"
+
 // constexpr uint8_t MOTOR1 = 32;
 // constexpr uint8_t MOTOR2 = 33;
 // constexpr uint8_t MOTOR3 = 25;
 // constexpr uint8_t MOTOR4 = 26;
 
-constexpr uint8_t MOTOR1 = 26;
-constexpr uint8_t MOTOR2 = 25;
-constexpr uint8_t MOTOR3 = 33;
-constexpr uint8_t MOTOR4 = 32;
+constexpr gpio_num_t MOTOR1 = GPIO_NUM_26;
+constexpr gpio_num_t MOTOR2 = GPIO_NUM_25;
+constexpr gpio_num_t MOTOR3 = GPIO_NUM_33;
+constexpr gpio_num_t MOTOR4 = GPIO_NUM_32;
 
 // constexpr uint8_t SENSOR_PIN = 27;
 constexpr uint8_t SENSOR_PIN = 22;

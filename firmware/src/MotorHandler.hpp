@@ -14,55 +14,107 @@ const gpio_num_t LED_BUILTIN = GPIO_NUM_2;
 const int SENSOR_MARGIN = 8;
 const int SENSOR_WIDTH = 40;
 
+struct motorHandlerResponse
+{
+    enum class handlerStatus
+    {
+        OK,
+        ERROR
+    };
+
+    handlerStatus status;
+    uint8_t pins : 4;
+
+    motorHandlerResponse createOkMotorHandlerResponse(uint8_t pins)
+    {
+        return motorHandlerResponse{.status = handlerStatus::OK, .pins = pins};
+    }
+};
+
 class MotorHandler
 {
 public:
-    MotorHandler(AccelStepper &stepper, int aHomeOffset) : myStepper(stepper), homeOffset(aHomeOffset) {}
-
-    void update()
+    enum class State : uint8_t
     {
-        currTime = (unsigned long)(esp_timer_get_time() / 1000);
+        Idle,
+        Running,
+        Calibrating,
+    };
+
+private:
+    const char *TAG;
+
+    const int theHomeOffset;
+    AccelStepper theStepper;
+
+    State currState = State::Calibrating;
+    bool ledState = true;
+    bool foundHome = false;
+    bool foundTrigger = false;
+
+    char currDisplay = ' ';
+    char nextDisplay = ' ';
+
+public:
+    MotorHandler(uint8_t idx, int aHomeOffset) : TAG("MotorHandler"), theHomeOffset(aHomeOffset),
+                                                 theStepper(AccelStepper{})
+
+    {
+        theStepper.setMaxSpeed(CALIBRATING_SPEED);
+        theStepper.setAcceleration(ACCELERATION);
+    }
+
+    void setNextDisplay(char aNext)
+    {
+        nextDisplay = aNext;
+    }
+
+    char getNextDisplay()
+    {
+        return nextDisplay;
+    }
+
+    State getState()
+    {
+        return currState;
+    }
+
+    uint8_t update()
+    {
         switch (currState)
         {
         case State::Calibrating:
         {
             if (calibrate())
             {
-                prevTime = currTime;
-                myStepper.setMaxSpeed(RUNNING_SPEED);
+                theStepper.setMaxSpeed(RUNNING_SPEED);
                 currState = State::Idle;
                 currDisplay = ' ';
-                currIndex = 0;
                 ESP_LOGI(TAG, "Going to Idle");
             }
             break;
         }
         case State::Idle:
         {
-            if (currIndex >= DISPLAY_STRING.length())
+            if (getNextDisplay() != currDisplay)
             {
-                // Done, stay in idle
-            }
-            else if (currTime - prevTime > 1000)
-            {
-                prevTime = currTime;
                 auto nextDisp = getNextDisplay();
-                long currLoc = myStepper.currentPosition();
+                long currLoc = theStepper.currentPosition();
                 if (currLoc < -STEPS_PER_CYCLE)
                 {
                     currLoc = currLoc % STEPS_PER_CYCLE;
-                    ESP_LOGI(TAG, "Resetting current position: %ld", currLoc);
-                    myStepper.setCurrentPosition(currLoc);
+                    ESP_LOGI(TAG, "Moving to next position, curr position: %ld", currLoc);
+                    theStepper.setCurrentPosition(currLoc);
                 }
-                auto nextLoc = getNextLocation(myStepper.currentPosition(), nextDisp);
+                auto nextLoc = getNextLocation(theStepper.currentPosition(), nextDisp);
                 if (nextLoc > currLoc)
                 {
                     nextLoc -= STEPS_PER_CYCLE;
                 }
                 ESP_LOGI(TAG, "CurrPos: %ld, NextPos: %ld, NextChar: %c",
-                         myStepper.currentPosition(), nextLoc, nextDisp);
+                         theStepper.currentPosition(), nextLoc, nextDisp);
                 ESP_LOGI(TAG, "Moving relative: %ld", nextLoc - currLoc);
-                myStepper.move(nextLoc - currLoc);
+                theStepper.move(nextLoc - currLoc);
                 currState = State::Running;
                 ESP_LOGI(TAG, "Going to Running");
             }
@@ -70,19 +122,17 @@ public:
         }
         case State::Running:
         {
-            if (myStepper.distanceToGo() == 0)
+            if (theStepper.distanceToGo() == 0)
             {
-                currDisplay = FLAPS_ARRAY[currIndex];
+                currDisplay = nextDisplay;
                 currState = State::Idle;
-                ESP_LOGI(TAG, "Going to Idle");
-                prevTime = currTime;
+                ESP_LOGI(TAG, "Done, Going to Idle");
             }
             else
             {
+                int myPos = int(theStepper.currentPosition());
 
-                int myPos = int(myStepper.currentPosition());
-
-                int phase = (homeOffset - myPos) % STEPS_PER_CYCLE;
+                int phase = (theHomeOffset - myPos) % STEPS_PER_CYCLE;
                 if (phase < 0)
                     phase += STEPS_PER_CYCLE;
 
@@ -103,7 +153,6 @@ public:
                     else
                     {
                         ESP_LOGI(TAG, "Unexpected home: pos %d, phase %d", myPos, phase);
-                        currIndex = DISPLAY_STRING.length();
                         goToCalibrating();
                     }
                 }
@@ -116,7 +165,6 @@ public:
                     else if (beyondWindow && !foundTrigger)
                     {
                         ESP_LOGI(TAG, "Missed home trigger!: pos %d, phase %d", myPos, phase);
-                        currIndex = DISPLAY_STRING.length();
                         goToCalibrating();
                     }
                 }
@@ -130,34 +178,19 @@ public:
         }
         }
 
-        myStepper.update();
+        return theStepper.update();
+    }
+
+    void goToCalibrating()
+    {
+        foundHome = false;
+        foundTrigger = false;
+        currState = State::Calibrating;
+        theStepper.setMaxSpeed(CALIBRATING_SPEED);
+        theStepper.moveTo(-1 * STEPS_PER_CYCLE * 10);
     }
 
 private:
-    inline static const char *TAG = "MotorHandler";
-
-    enum class State : uint8_t
-    {
-        Idle,
-        Running,
-        Calibrating,
-    };
-
-    const std::string DISPLAY_STRING = "REBEKAH";
-
-    AccelStepper &myStepper;
-    const int homeOffset;
-
-    unsigned long currTime = 0;
-    unsigned long prevTime = 0;
-    bool ledState = true;
-    State currState = State::Calibrating;
-    bool foundHome = false;
-
-    char currDisplay = ' ';
-    char currIndex = 0;
-    bool foundTrigger = false;
-
     bool isSensorTrue()
     {
         return !gpio_get_level((gpio_num_t)SENSOR_PIN);
@@ -165,15 +198,9 @@ private:
 
     bool calibrate()
     {
-        if (currTime - prevTime > 200)
+        if (theStepper.distanceToGo() == 0)
         {
-            prevTime = currTime;
-            ESP_LOGI(TAG, "Calibrating: Pos %ld", myStepper.currentPosition());
-        }
-
-        if (myStepper.distanceToGo() == 0)
-        {
-            if (myStepper.currentPosition() == 0)
+            if (theStepper.currentPosition() == 0)
             {
                 ledState = false;
                 return true;
@@ -191,36 +218,12 @@ private:
             ledState = true;
             foundHome = true;
             foundTrigger = true;
-            myStepper.setCurrentPosition(homeOffset);
-            myStepper.moveTo(0);
+            theStepper.setCurrentPosition(theHomeOffset);
+            theStepper.moveTo(0);
         }
 
         gpio_set_level((gpio_num_t)LED_BUILTIN, ledState ? 1 : 0);
         return false;
-    }
-
-    char getNextDisplay()
-    {
-        char disp = DISPLAY_STRING[currIndex];
-        if (currIndex + 1 >= (int)DISPLAY_STRING.length())
-        {
-            // currIndex = 0;
-        }
-        else
-        {
-            currIndex += 1;
-        }
-        return disp;
-    }
-
-    void goToCalibrating()
-    {
-        prevTime = currTime;
-        foundHome = false;
-        foundTrigger = false;
-        currState = State::Calibrating;
-        myStepper.setMaxSpeed(CALIBRATING_SPEED);
-        myStepper.moveTo(-1 * STEPS_PER_CYCLE * 10);
     }
 
     long getNextLocation(long aCurrLocation, char aDestChar)
