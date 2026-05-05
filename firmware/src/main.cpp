@@ -16,14 +16,8 @@
 #include "AccelStepper.hpp"
 #include "MotorHandler.hpp"
 
-static constexpr bool ENABLE_WEB_SERVER = true;
-
 static MotorHandler theMotorHandler{0, HOME_OFFSET};
 static WebServer webServer{LED_BUILTIN};
-
-static constexpr std::array<gpio_num_t, 4> MOTOR_PINS = {MOTOR1, MOTOR3, MOTOR2, MOTOR4};
-
-static const std::string displayString = "MIKE";
 
 void driveDisplay(void *)
 {
@@ -46,7 +40,7 @@ void driveDisplay(void *)
         if (idleSince == 0)
             idleSince = currTime;
 
-        if (currIndex < (int)displayString.length() && currTime - idleSince > 1000)
+        if (currIndex < (int)displayString.length() && currTime - idleSince > LETTER_DELAY_MS)
         {
             theMotorHandler.setNextDisplay(displayString[currIndex]);
             currIndex++;

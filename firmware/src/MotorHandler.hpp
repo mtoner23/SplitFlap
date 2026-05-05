@@ -101,7 +101,6 @@ public:
                 if (currLoc < -STEPS_PER_CYCLE)
                 {
                     currLoc = currLoc % STEPS_PER_CYCLE;
-                    ESP_LOGI(TAG, "Moving to next position, curr position: %ld", currLoc);
                     theStepper.setCurrentPosition(currLoc);
                 }
                 auto nextLoc = getNextLocation(theStepper.currentPosition(), getNextDisplay());
@@ -178,7 +177,9 @@ public:
 
         if (currState == State::Idle)
         {
-            return 0b0000; // Disengage motor (possible source or miscalibration)
+            return theStepper.update();
+            // return 0b0000; // Disengage motor (possible source or miscalibration)
+            // Having issues here. possibly from loose, drum/frame in my single unit...
         }
         else
         {
@@ -203,7 +204,7 @@ private:
         foundHome = false;
         foundTrigger = false;
         currState = State::Calibrating;
-        theStepper.setMaxSpeed(CALIBRATING_SPEED);
+        // theStepper.setMaxSpeed(CALIBRATING_SPEED);
         theStepper.moveTo(-1 * STEPS_PER_CYCLE * 10);
     }
 
