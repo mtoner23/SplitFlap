@@ -19,7 +19,9 @@ constexpr gpio_num_t LED_BUILTIN = GPIO_NUM_2;
 constexpr uint8_t SENSOR_PIN = 22;
 // constexpr uint8_t LED_BUILTIN = 2;
 
-static constexpr bool ENABLE_WEB_SERVER = false;
+static constexpr bool ENABLE_WEB_SERVER = true;
+static constexpr bool ENABLE_DRIVE_DISPLAY = false;
+
 static const std::string displayString = "KYLEPOLLINA";
 static const uint32_t LETTER_DELAY_MS = 1000;
 

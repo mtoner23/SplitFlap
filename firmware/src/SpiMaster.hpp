@@ -40,7 +40,6 @@ class SpiMaster
 
 public:
     SpiMaster(
-        uint32_t aStepMs = 0,
         bool aVerbose = false,
         int aFreq = 1000000,
         uint8_t aSpiMode = 0)
@@ -138,7 +137,7 @@ public:
             return return_code;
         }
         gpio_set_level(cs, 0); // Pulse CS manually to load the 165 registers
-        vTaskDelay(1);
+        // vTaskDelay(1);
         gpio_set_level(cs, 1);
         spi_device_release_bus(handle);
         return ESP_OK;

@@ -15,47 +15,12 @@
 #include "WebServer.hpp"
 #include "AccelStepper.hpp"
 #include "MotorHandler.hpp"
+#include "DisplayDriver.hpp"
 
 static MotorHandler theMotorHandler{0, HOME_OFFSET};
 static WebServer webServer{LED_BUILTIN};
-
-void driveDisplay(void *)
-{
-    // ESP_LOGI("Main", "Test");
-    static int currIndex = 0;
-    static unsigned long idleSince = 0;
-
-    unsigned long currTime = (unsigned long)(esp_timer_get_time() / 1000);
-    auto state = theMotorHandler.getState();
-
-    switch (state)
-    {
-    case MotorHandler::State::Calibrating:
-        break;
-    case MotorHandler::State::Running:
-        idleSince = 0;
-        break;
-    case MotorHandler::State::Idle:
-    {
-        if (idleSince == 0)
-            idleSince = currTime;
-
-        if (currIndex < (int)displayString.length() && currTime - idleSince > LETTER_DELAY_MS)
-        {
-            theMotorHandler.setNextDisplay(displayString[currIndex]);
-            currIndex++;
-        }
-        break;
-    }
-    }
-
-    uint8_t pins = theMotorHandler.update();
-    // ESP_LOGI("Tick", "pins: 0x%4D", pins);
-    for (int i = 0; i < 4; i++)
-    {
-        gpio_set_level(MOTOR_PINS.at(i), (pins >> i) & 1);
-    }
-}
+static SpiMaster theSpi(true);
+static DisplayDriver theDisplayDriver{theSpi, theMotorHandler};
 
 extern "C" void app_main()
 {
@@ -77,28 +42,27 @@ extern "C" void app_main()
     vTaskDelay(pdMS_TO_TICKS(1000));
 
     theMotorHandler.init();
+    theSpi.init();
 
     if (ENABLE_WEB_SERVER)
     {
-
         webServer.start();
     }
 
     esp_timer_create_args_t timer_args = {
-        .callback = &driveDisplay,
-        .arg = NULL,
+        .callback = &DisplayDriver::tick,
+        .arg = &theDisplayDriver,
         .dispatch_method = esp_timer_dispatch_t{},
         .name = "display_timer",
         .skip_unhandled_events = false,
     };
     esp_timer_handle_t display_timer;
     esp_timer_create(&timer_args, &display_timer);
-    esp_timer_start_periodic(display_timer, 200);
 
-    // SpiMaster busDriver = SpiMaster{
-    //     1000,
-    //     true,
-    // };
+    if (ENABLE_DRIVE_DISPLAY)
+    {
+        esp_timer_start_periodic(display_timer, 200);
+    }
 
     // ESP_ERROR_CHECK(busDriver.init());
 
