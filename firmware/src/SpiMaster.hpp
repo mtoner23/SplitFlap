@@ -88,6 +88,7 @@ public:
             .input_delay_ns = 0, // Possible revisit if problems
             .sample_point = SPI_SAMPLING_POINT_PHASE_0,
             .spics_io_num = -1, // Using manual CS pin control
+            // .spics_io_num = cs,
             .flags = 0,
             .queue_size = 4,
             .pre_cb = NULL,
@@ -106,6 +107,7 @@ public:
                  host,
                  mosi, miso, clk, cs,
                  spiFreqHz, spi_mode);
+
         return ESP_OK;
     }
 

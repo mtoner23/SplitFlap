@@ -52,6 +52,8 @@ private:
     char currDisplay = ' ';
     char nextDisplay = ' ';
 
+    bool theSensorValue = false;
+
 public:
     MotorHandler(uint8_t idx, int aHomeOffset) : TAG("MotorHandler"), theHomeOffset(aHomeOffset),
                                                  theStepper(AccelStepper{})
@@ -177,8 +179,8 @@ public:
 
         if (currState == State::Idle)
         {
-            return theStepper.update();
-            // return 0b0000; // Disengage motor (possible source or miscalibration)
+            // return theStepper.update();
+            return 0b0000; // Disengage motor (possible source or miscalibration)
             // Having issues here. possibly from loose, drum/frame in my single unit...
         }
         else
@@ -193,10 +195,15 @@ public:
         goToCalibrating();
     }
 
+    void setSensorValue(bool aValue)
+    {
+        theSensorValue = aValue;
+    }
+
 private:
     bool isSensorTrue()
     {
-        return !gpio_get_level((gpio_num_t)SENSOR_PIN);
+        return theSensorValue;
     }
 
     void goToCalibrating()
@@ -204,7 +211,8 @@ private:
         foundHome = false;
         foundTrigger = false;
         currState = State::Calibrating;
-        // theStepper.setMaxSpeed(CALIBRATING_SPEED);
+        ESP_LOGI(TAG, "Going to calibrating");
+        theStepper.setMaxSpeed(CALIBRATING_SPEED);
         theStepper.moveTo(-1 * STEPS_PER_CYCLE * 10);
     }
 

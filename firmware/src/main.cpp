@@ -41,8 +41,10 @@ extern "C" void app_main()
 
     vTaskDelay(pdMS_TO_TICKS(1000));
 
-    theMotorHandler.init();
     theSpi.init();
+    theDisplayDriver.clearDisplay();
+
+    theMotorHandler.init();
 
     if (ENABLE_WEB_SERVER)
     {
