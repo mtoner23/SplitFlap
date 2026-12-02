@@ -19,14 +19,15 @@ constexpr uint8_t SENSOR_PIN = 22;
 static constexpr bool ENABLE_WEB_SERVER = false;
 static constexpr bool ENABLE_DRIVE_DISPLAY = true;
 
-static const std::string displayString = "MIKE";
+static const std::string displayString = "TEST";
 static const uint32_t LETTER_DELAY_MS = 1000;
 
 constexpr int NUM_FLAPS = 45;
 constexpr int STEPS_PER_CYCLE = 2048;
 constexpr float STEPS_PER_FLAP = float(STEPS_PER_CYCLE) / float(NUM_FLAPS); // (~45.5)
 
-constexpr int HOME_OFFSET = 55;
+constexpr int NUM_DIGITS = 1;
+constexpr std::array<int, NUM_DIGITS> HOME_OFFSETS = {55};
 
 constexpr uint32_t CALIBRATING_SPEED = 300;
 constexpr uint32_t RUNNING_SPEED = 600;

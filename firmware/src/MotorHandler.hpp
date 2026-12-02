@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdio>
 #include "common.hpp"
 #include "AccelStepper.hpp"
 #include "driver/gpio.h"
@@ -40,7 +41,7 @@ public:
     };
 
 private:
-    const char *TAG;
+    char TAG[20];
 
     const int theHomeOffset;
     AccelStepper theStepper;
@@ -55,10 +56,10 @@ private:
     bool theSensorValue = false;
 
 public:
-    MotorHandler(uint8_t idx, int aHomeOffset) : TAG("MotorHandler"), theHomeOffset(aHomeOffset),
+    MotorHandler(uint8_t idx, int aHomeOffset) : theHomeOffset(aHomeOffset),
                                                  theStepper(AccelStepper{})
-
     {
+        snprintf(TAG, sizeof(TAG), "MotorHandler %d", idx);
         // TODO, possibly add sensor width here if its variable per module
         ESP_LOGI(TAG, "Idx: %d, Home Offset: %d", idx, aHomeOffset);
         theStepper.setMaxSpeed(CALIBRATING_SPEED);

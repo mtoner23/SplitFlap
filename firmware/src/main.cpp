@@ -17,34 +17,25 @@
 #include "MotorHandler.hpp"
 #include "DisplayDriver.hpp"
 
-static MotorHandler theMotorHandler{0, HOME_OFFSET};
+static std::vector<MotorHandler> theMotorHandlers = {
+    {0, HOME_OFFSETS[0]},
+    // {1, HOME_OFFSETS[1]},
+};
+
 static WebServer webServer{LED_BUILTIN};
 static SpiMaster theSpi(true);
-static DisplayDriver theDisplayDriver{theSpi, theMotorHandler};
+static DisplayDriver theDisplayDriver{theSpi, theMotorHandlers};
 
 extern "C" void app_main()
 {
-
     ESP_LOGI("main", "Reset reason: %d", (int)esp_reset_reason());
     gpio_set_direction((gpio_num_t)LED_BUILTIN, GPIO_MODE_OUTPUT);
-    gpio_set_direction((gpio_num_t)SENSOR_PIN, GPIO_MODE_INPUT);
-
-    gpio_reset_pin(MOTOR1);
-    gpio_reset_pin(MOTOR2);
-    gpio_reset_pin(MOTOR3);
-    gpio_reset_pin(MOTOR4);
-
-    gpio_set_direction(MOTOR1, GPIO_MODE_OUTPUT);
-    gpio_set_direction(MOTOR2, GPIO_MODE_OUTPUT);
-    gpio_set_direction(MOTOR3, GPIO_MODE_OUTPUT);
-    gpio_set_direction(MOTOR4, GPIO_MODE_OUTPUT);
-
-    vTaskDelay(pdMS_TO_TICKS(1000));
 
     theSpi.init();
     theDisplayDriver.clearDisplay();
 
-    theMotorHandler.init();
+    for (auto motor : theMotorHandlers)
+        motor.init();
 
     if (ENABLE_WEB_SERVER)
     {
@@ -65,8 +56,6 @@ extern "C" void app_main()
     {
         esp_timer_start_periodic(display_timer, 200);
     }
-
-    // ESP_ERROR_CHECK(busDriver.init());
 
     // vTaskDelay(portMAX_DELAY); // block forever to keep app main alive
 

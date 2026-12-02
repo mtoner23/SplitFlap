@@ -5,12 +5,13 @@
 #include "MotorHandler.hpp"
 
 #include "esp_timer.h"
+#include <vector>
 
 class DisplayDriver
 {
 public:
-    DisplayDriver(SpiMaster &aSpi, MotorHandler &aMotor)
-        : theSpi(aSpi), theMotor(aMotor) {}
+    DisplayDriver(SpiMaster &aSpi, std::vector<MotorHandler> aMotors)
+        : theSpi(aSpi), theMotors(std::move(aMotors)) {}
 
     static void tick(void *aArg)
     {
@@ -19,24 +20,45 @@ public:
 
     esp_err_t clearDisplay()
     {
-        uint8_t dummyRx = 0;
-        return theSpi.transferByte(0x00, dummyRx); // change to buffer for multiple
+        std::vector<uint8_t> tx(theMotors.size(), 0x00);
+        std::vector<uint8_t> rx(theMotors.size(), 0x00);
+        return theSpi.transferBuffer(tx.data(), rx.data(), theMotors.size() * 8);
     }
 
 private:
     SpiMaster &theSpi;
-    MotorHandler &theMotor;
-    uint32_t theCurrIndex = 0;
+    std::vector<MotorHandler> theMotors;
+    size_t theCurrIndex = 0;
     unsigned long theIdleSince = 0;
-    uint8_t theValue = 0x01;
     static constexpr const char *TAG = "DisplayDriver";
+    size_t ticks = 0;
 
     void update()
     {
         unsigned long currTime = (unsigned long)(esp_timer_get_time() / 1000);
-        auto state = theMotor.getState();
 
-        switch (state)
+        bool anyCalibrating = false;
+        bool anyRunning = false;
+        for (auto motor : theMotors)
+        {
+            switch (motor.getState())
+            {
+            case MotorHandler::State::Calibrating:
+                anyCalibrating = true;
+                break;
+            case MotorHandler::State::Running:
+                anyRunning = true;
+                break;
+            case MotorHandler::State::Idle:
+                break;
+            }
+        }
+
+        MotorHandler::State effectiveState =
+            anyCalibrating ? MotorHandler::State::Calibrating : anyRunning ? MotorHandler::State::Running
+                                                                           : MotorHandler::State::Idle;
+
+        switch (effectiveState)
         {
         case MotorHandler::State::Calibrating:
             break;
@@ -48,33 +70,49 @@ private:
             if (theIdleSince == 0)
                 theIdleSince = currTime;
 
-            if (theCurrIndex < displayString.length() && currTime - theIdleSince > LETTER_DELAY_MS)
+            if (theCurrIndex < displayString.length() &&
+                theCurrIndex < theMotors.size() &&
+                currTime - theIdleSince > LETTER_DELAY_MS)
             {
-                ESP_LOGI(TAG, "Crrindx: %x, length %x", theCurrIndex, displayString.length());
-                theMotor.setNextDisplay(displayString[theCurrIndex]);
-                theCurrIndex++;
+                for (size_t i = 0; i < theMotors.size(); ++i)
+                {
+                    size_t charIdx = theCurrIndex + i;
+                    if (charIdx >= displayString.length())
+                        break;
+                    ESP_LOGI(TAG, "Motor[%d] -> '%c'", i, displayString[charIdx]);
+                    theMotors.at(i).setNextDisplay(displayString[charIdx]);
+                }
+                theCurrIndex += theMotors.size();
             }
             break;
         }
         }
 
-        uint8_t pins = theMotor.update();
-        pins = createTx(pins);
+        std::vector<uint8_t> txBuf(theMotors.size());
+        std::vector<uint8_t> rxBuf(theMotors.size(), 0);
 
-        // if (theCurrIndex < displayString.length())
-        // {
-        // }
-        // else
-        // {
-        //     // ESP_LOGI(TAG, "Done");
-        //     pins = 0b00000000;
-        // }
+        for (size_t i = 0; i < theMotors.size(); ++i)
+        {
+            uint8_t pins = theMotors[i].update();
+            txBuf[i] = createTx(pins);
+        }
 
-        uint8_t sensorRx = 0;
-        // ESP_LOGI("Display", "pins : %x", pins);
-        theSpi.transferByte(pins, sensorRx);
-        // ESP_LOGI(TAG, "Sensor Read: %x", sensorRx);
-        theMotor.setSensorValue(!(sensorRx & 0x01));
+        // ESP_LOGI(TAG, "Sending 0: %x", txBuf[0]);
+        // ESP_LOGI(TAG, "Sending 1: %x", txBuf[1]);
+
+        theSpi.transferBuffer(txBuf.data(), rxBuf.data(), theMotors.size() * 8);
+
+        if (ticks == 1000)
+        {
+            ESP_LOGI(TAG, "Reading 0: %x", rxBuf[0]);
+            ESP_LOGI(TAG, "Reading 1: %x", rxBuf[1]);
+            ticks = 0;
+        }
+        ticks++;
+
+        for (size_t i = 0; i < theMotors.size(); ++i)
+            theMotors[i]
+                .setSensorValue(!(rxBuf[i] & 0x01));
     }
 
     uint8_t createTx(uint8_t pins)
